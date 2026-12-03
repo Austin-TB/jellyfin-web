@@ -4,13 +4,15 @@ import type { ApiClient } from 'jellyfin-apiclient';
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import { getPortraitShape } from 'components/cardbuilder/utils/shape';
 import globalize from 'lib/globalize';
-import { ServerConnections } from 'lib/jellyfin-apiclient';
+import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 
 import type { SectionContainerElement, SectionOptions } from './section';
 
 function getTopTenFetchFn(serverId: string) {
     return function () {
         const apiClient = ServerConnections.getApiClient(serverId);
+        if (!apiClient) return Promise.resolve({ Items: [] });
+
         return apiClient.getItems(apiClient.getCurrentUserId(), {
             SortBy: 'PlayCount,DateCreated',
             SortOrder: 'Descending',

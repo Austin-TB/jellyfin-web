@@ -10,6 +10,10 @@ declare module '@mui/material/styles' {
         'debtflix-gold': true;
         'debtflix-green': true;
         'debtflix-purple': true;
+        'catppuccin-frappe': true;
+        'catppuccin-latte': true;
+        'catppuccin-macchiato': true;
+        'catppuccin-mocha': true;
         purplehaze: true;
         wmc: true;
     }

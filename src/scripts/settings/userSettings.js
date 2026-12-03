@@ -1,12 +1,30 @@
-import Events from '../../utils/events.ts';
-import { toBoolean } from '../../utils/string.ts';
+import { getDisplayPreferenceApi } from '@jellyfin/sdk/lib/utils/api/display-preference-api';
+
+import { getDisplayPreferencesQuery } from 'hooks/api/useDisplayPreferences';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { StillWatchingOptions } from 'plugins/stillWatching/constants';
+import Events from 'utils/events';
+import { queryClient } from 'utils/query/queryClient';
+import { toBoolean } from 'utils/string';
+
 import browser from '../browser';
 import appSettings from './appSettings';
+
+const DISPLAY_PREFERENCES_ID = 'usersettings';
+// TODO: We should really update the client ID at some point
+const CLIENT_ID = 'emby';
 
 function onSaveTimeout() {
     const self = this;
     self.saveTimeout = null;
-    self.currentApiClient.updateDisplayPreferences('usersettings', self.displayPrefs, self.currentUserId, 'emby');
+    const api = ServerConnections.getApi(self.currentServerId);
+    getDisplayPreferenceApi(api)
+        .updateDisplayPreferences({
+            client: CLIENT_ID,
+            userId: self.currentUserId,
+            displayPreferencesId: DISPLAY_PREFERENCES_ID,
+            displayPreferencesDto: self.displayPrefs
+        });
 }
 
 function saveServerPreferences(instance) {
@@ -38,7 +56,8 @@ function filterQuerySettings(query, allowedItems) {
 }
 
 const defaultSubtitleAppearanceSettings = {
-    verticalPosition: -3
+    verticalPosition: -3,
+    aspectMode: 'contain'
 };
 
 const defaultComicsPlayerSettings = {
@@ -49,28 +68,41 @@ const defaultComicsPlayerSettings = {
 export class UserSettings {
     /**
      * Bind UserSettings instance to user.
-     * @param {string} - User identifier.
-     * @param {Object} - ApiClient instance.
+     * @param {string|undefined} userId - User ID.
+     * @param {import('jellyfin-apiclient').ApiClient|string|undefined} apiClientOrId - ApiClient instance or Server ID.
      */
-    setUserInfo(userId, apiClient) {
+    setUserInfo(userId, apiClientOrId) {
         if (this.saveTimeout) {
             clearTimeout(this.saveTimeout);
         }
 
-        this.currentUserId = userId;
-        this.currentApiClient = apiClient;
+        // Resolve the Server ID from the input
+        const serverId = typeof apiClientOrId === 'string' ? apiClientOrId : apiClientOrId?.serverId();
 
-        if (!userId) {
+        this.currentUserId = userId;
+        this.currentServerId = serverId;
+
+        if (!userId || !serverId) {
             this.displayPrefs = null;
             return Promise.resolve();
         }
 
         const self = this;
 
-        return apiClient.getDisplayPreferences('usersettings', userId, 'emby').then(function (result) {
-            result.CustomPrefs = result.CustomPrefs || {};
-            self.displayPrefs = result;
-        });
+        const api = ServerConnections.getApi(serverId);
+        return queryClient
+            .query(getDisplayPreferencesQuery(
+                api,
+                {
+                    displayPreferencesId: DISPLAY_PREFERENCES_ID,
+                    client: CLIENT_ID,
+                    userId
+                }
+            ))
+            .then(result => {
+                result.CustomPrefs = result.CustomPrefs || {};
+                self.displayPrefs = result;
+            });
     }
 
     // FIXME: 'appSettings.set' doesn't return any value
@@ -110,22 +142,6 @@ export class UserSettings {
         }
 
         return appSettings.get(name, userId);
-    }
-
-    /**
-     * Get or set user config.
-     * @param {Object|undefined} config - Configuration or undefined.
-     * @return {Object|Promise} Configuration or Promise.
-     */
-    serverConfig(config) {
-        const apiClient = this.currentApiClient;
-        if (config) {
-            return apiClient.updateUserConfiguration(this.currentUserId, config);
-        }
-
-        return apiClient.getUser(this.currentUserId).then(function (user) {
-            return user.Configuration;
-        });
     }
 
     /**
@@ -545,6 +561,19 @@ export class UserSettings {
     }
 
     /**
+     * Get or set the still watching prompt option.
+     * @param {string|undefined} [val] - The still watching prompt option.
+     * @return {string} The still watching prompt option.
+     */
+    stillWatchingPrompt(val) {
+        if (val !== undefined) {
+            return this.set('stillWatchingPrompt', val, false);
+        }
+
+        return this.get('stillWatchingPrompt', false) || StillWatchingOptions.Disabled;
+    }
+
+    /**
     * @typedef {Object} Query
     * @property {number} StartIndex - query StartIndex.
     * @property {number} Limit - query Limit.
@@ -628,7 +657,7 @@ export class UserSettings {
      */
     getComicsPlayerSettings(mediaSourceId) {
         const settings = JSON.parse(this.get('comicsPlayerSettings', false) || '{}');
-        return Object.assign(defaultComicsPlayerSettings, settings[mediaSourceId]);
+        return Object.assign({}, defaultComicsPlayerSettings, settings[mediaSourceId]);
     }
 
     /**
@@ -682,7 +711,6 @@ export const currentSettings = new UserSettings;
 export const setUserInfo = currentSettings.setUserInfo.bind(currentSettings);
 export const set = currentSettings.set.bind(currentSettings);
 export const get = currentSettings.get.bind(currentSettings);
-export const serverConfig = currentSettings.serverConfig.bind(currentSettings);
 export const allowedAudioChannels = currentSettings.allowedAudioChannels.bind(currentSettings);
 export const preferFmp4HlsContainer = currentSettings.preferFmp4HlsContainer.bind(currentSettings);
 export const limitSegmentLength = currentSettings.limitSegmentLength.bind(currentSettings);
@@ -712,6 +740,7 @@ export const libraryPageSize = currentSettings.libraryPageSize.bind(currentSetti
 export const maxDaysForNextUp = currentSettings.maxDaysForNextUp.bind(currentSettings);
 export const enableRewatchingInNextUp = currentSettings.enableRewatchingInNextUp.bind(currentSettings);
 export const soundEffects = currentSettings.soundEffects.bind(currentSettings);
+export const stillWatchingPrompt = currentSettings.stillWatchingPrompt.bind(currentSettings);
 export const loadQuerySettings = currentSettings.loadQuerySettings.bind(currentSettings);
 export const saveQuerySettings = currentSettings.saveQuerySettings.bind(currentSettings);
 export const getSubtitleAppearanceSettings = currentSettings.getSubtitleAppearanceSettings.bind(currentSettings);

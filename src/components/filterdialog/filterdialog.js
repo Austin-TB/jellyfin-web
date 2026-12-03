@@ -1,8 +1,10 @@
+import { getFilterApi } from '@jellyfin/sdk/lib/utils/api/filter-api';
+import union from 'lodash-es/union';
+
 import dom from '../../utils/dom';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
-import union from 'lodash-es/union';
 import Events from '../../utils/events.ts';
 import '../../elements/emby-checkbox/emby-checkbox';
 import '../../elements/emby-collapse/emby-collapse';
@@ -60,14 +62,19 @@ function renderFilters(context, result, query) {
     });
 }
 
-function loadDynamicFilters(context, apiClient, userId, itemQuery) {
-    return apiClient.getJSON(apiClient.getUrl('Items/Filters', {
-        UserId: userId,
-        ParentId: itemQuery.ParentId,
-        IncludeItemTypes: itemQuery.IncludeItemTypes
-    })).then(function (result) {
-        renderFilters(context, result, itemQuery);
+async function loadDynamicFilters(context, serverId, userId, itemQuery) {
+    const {
+        ParentId: parentId,
+        IncludeItemTypes: includeItemTypes
+    } = itemQuery;
+    const api = ServerConnections.getApi(serverId);
+    const { data } = await getFilterApi(api).getQueryFiltersLegacy({
+        userId,
+        parentId,
+        // NOTE: The legacy apiClient used a comma-delimited string while the SDK expects an array
+        includeItemTypes: typeof includeItemTypes === 'string' ? includeItemTypes.split(',') : includeItemTypes
     });
+    renderFilters(context, data, itemQuery);
 }
 
 /**
@@ -102,8 +109,9 @@ function updateFilterControls(context, options) {
     context.querySelector('#chkThemeVideo').checked = query.HasThemeVideo === true;
     context.querySelector('#chkSpecialFeature').checked = query.HasSpecialFeature === true;
     context.querySelector('#chkSpecialEpisode').checked = query.ParentIndexNumber === 0;
-    context.querySelector('#chkMissingEpisode').checked = query.IsMissing === true;
-    context.querySelector('#chkFutureEpisode').checked = query.IsUnaired === true;
+    const isMissingChecked = query.IsMissing === true;
+    context.querySelector('#chkMissingEpisode').checked = isMissingChecked;
+    context.querySelector('#chkFutureEpisode').checked = query.IsUnaired === true || (isMissingChecked && query.IsUnaired === null);
     for (const elem of context.querySelectorAll('.chkStatus')) {
         const filters = `,${query.SeriesStatus || ''}`;
         const filterName = elem.getAttribute('data-filter');
@@ -127,6 +135,24 @@ function triggerChange(instance) {
     Events.trigger(instance, 'filterchange');
 }
 
+function applyEpisodeStatusFilters(query, isMissingChecked, isUnairedChecked) {
+    query.StartIndex = 0;
+
+    if (isMissingChecked && isUnairedChecked) {
+        query.IsMissing = true;
+        query.IsUnaired = null;
+    } else if (isMissingChecked) {
+        query.IsMissing = true;
+        query.IsUnaired = false;
+    } else if (isUnairedChecked) {
+        query.IsMissing = null;
+        query.IsUnaired = true;
+    } else {
+        query.IsMissing = false;
+        query.IsUnaired = null;
+    }
+}
+
 function setVisibility(context, options) {
     if (options.mode === 'livetvchannels' || options.mode === 'albums' || options.mode === 'artists' || options.mode === 'albumartists' || options.mode === 'songs') {
         hideByClass(context, 'videoStandard');
@@ -139,7 +165,7 @@ function setVisibility(context, options) {
         context.querySelector('.yearFilters').classList.remove('hide');
     }
 
-    if (options.mode === 'movies' || options.mode === 'episodes') {
+    if (options.mode === 'movies' || options.mode === 'series' || options.mode === 'episodes') {
         context.querySelector('.videoTypeFilters').classList.remove('hide');
     }
 
@@ -351,9 +377,9 @@ class FilterDialog {
             triggerChange(this);
         });
         const chkMissingEpisode = context.querySelector('#chkMissingEpisode');
+        const chkFutureEpisode = context.querySelector('#chkFutureEpisode');
         chkMissingEpisode.addEventListener('change', () => {
-            query.StartIndex = 0;
-            query.IsMissing = !!chkMissingEpisode.checked;
+            applyEpisodeStatusFilters(query, chkMissingEpisode.checked, chkFutureEpisode.checked);
             triggerChange(this);
         });
         const chkSpecialEpisode = context.querySelector('#chkSpecialEpisode');
@@ -362,16 +388,8 @@ class FilterDialog {
             query.ParentIndexNumber = chkSpecialEpisode.checked ? 0 : null;
             triggerChange(this);
         });
-        const chkFutureEpisode = context.querySelector('#chkFutureEpisode');
         chkFutureEpisode.addEventListener('change', () => {
-            query.StartIndex = 0;
-            if (chkFutureEpisode.checked) {
-                query.IsUnaired = true;
-                query.IsVirtualUnaired = null;
-            } else {
-                query.IsUnaired = null;
-                query.IsVirtualUnaired = false;
-            }
+            applyEpisodeStatusFilters(query, chkMissingEpisode.checked, chkFutureEpisode.checked);
             triggerChange(this);
         });
         const chkSubtitle = context.querySelector('#chkSubtitle');
@@ -490,7 +508,7 @@ class FilterDialog {
             if (enableDynamicFilters(this.options.mode)) {
                 dlg.classList.add('dynamicFilterDialog');
                 const apiClient = ServerConnections.getApiClient(this.options.serverId);
-                loadDynamicFilters(dlg, apiClient, apiClient.getCurrentUserId(), this.options.query);
+                loadDynamicFilters(dlg, this.options.serverId, apiClient.getCurrentUserId(), this.options.query);
             }
         });
     }

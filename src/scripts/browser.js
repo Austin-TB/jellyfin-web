@@ -10,10 +10,6 @@ function isTv(userAgent) {
         return true;
     }
 
-    if (userAgent.includes('samsungbrowser')) {
-        return true;
-    }
-
     if (userAgent.includes('viera')) {
         return true;
     }
@@ -77,6 +73,7 @@ function hasKeyboard(browser) {
 
 function iOSversion() {
     // MacIntel: Apple iPad Pro 11 iOS 13.1
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     if (/iP(hone|od|ad)|MacIntel/.test(navigator.platform)) {
         const tests = [
             // Original test for getting full iOS version number in iOS 2.0+
@@ -85,6 +82,7 @@ function iOSversion() {
             /Version\/(\d+)/
         ];
         for (const test of tests) {
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             const matches = RegExp(test).exec(navigator.appVersion);
             if (matches) {
                 return [
@@ -115,7 +113,11 @@ function web0sVersion(browser) {
 
         // The next is only valid for the app
 
-        if (browser.versionMajor >= 94) {
+        if (browser.versionMajor >= 120) {
+            return 25;
+        } else if (browser.versionMajor >= 108) {
+            return 24;
+        } else if (browser.versionMajor >= 94) {
             return 23;
         } else if (browser.versionMajor >= 87) {
             return 22;

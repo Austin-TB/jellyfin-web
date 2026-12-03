@@ -4,7 +4,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import { getTvShowsApi } from '@jellyfin/sdk/lib/utils/api/tv-shows-api';
+import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 
 import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
@@ -21,7 +21,7 @@ const EpisodeList: FC<EpisodeListProps> = ({ seriesId }) => {
         queryKey: ['Series', seriesId, 'Seasons'],
         queryFn: async () => {
             if (!api || !user?.Id) return null;
-            const resp = await getTvShowsApi(api).getSeasons({
+            const resp = await getShowApi(api).getSeasons({
                 seriesId,
                 userId: user.Id
             });
@@ -48,7 +48,7 @@ const EpisodeList: FC<EpisodeListProps> = ({ seriesId }) => {
         queryKey: ['Series', seriesId, 'Episodes', selectedSeason],
         queryFn: async () => {
             if (!api || !user?.Id || !selectedSeason) return null;
-            const resp = await getTvShowsApi(api).getEpisodes({
+            const resp = await getShowApi(api).getEpisodes({
                 seriesId,
                 userId: user.Id,
                 seasonId: selectedSeason,

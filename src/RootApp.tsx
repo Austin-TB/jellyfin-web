@@ -1,23 +1,31 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import React from 'react';
 
+import QueryClientEventHandler from 'components/QueryClientEventHandler';
 import { ApiProvider } from 'hooks/useApi';
 import { UserSettingsProvider } from 'hooks/useUserSettings';
 import { WebConfigProvider } from 'hooks/useWebConfig';
-import { queryClient } from 'utils/query/queryClient';
+import { persister, queryClient } from 'utils/query/queryClient';
 
 import RootAppRouter from 'RootAppRouter';
 
 const RootApp = () => (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={{
+            buster: __JF_BUILD_VERSION__,
+            persister
+        }}
+    >
         <ApiProvider>
             <UserSettingsProvider>
                 <WebConfigProvider>
+                    <QueryClientEventHandler />
                     <RootAppRouter />
                 </WebConfigProvider>
             </UserSettingsProvider>
         </ApiProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
 );
 
 export default RootApp;

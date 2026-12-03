@@ -64,8 +64,8 @@ function showBackdrop(type, parentId) {
 }
 
 async function showSplashScreen() {
-    const api = ServerConnections.getCurrentApi();
-    const brandingOptions = await queryClient.fetchQuery(getBrandingOptionsQuery(api));
+    const api = ServerConnections.getApi();
+    const brandingOptions = await queryClient.query(getBrandingOptionsQuery(api));
     if (brandingOptions.SplashscreenEnabled) {
         setBackdropImages([
             api.getUri(SPLASHSCREEN_URL, { t: Date.now() })
@@ -95,4 +95,3 @@ pageClassOn('pageshow', 'page', function () {
         }
     }
 });
-

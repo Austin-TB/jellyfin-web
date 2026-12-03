@@ -1,0 +1,93 @@
+// Default MUI breakpoints
+// https://mui.com/material-ui/customization/breakpoints/#default-breakpoints
+$mui-bp-sm: 600px;
+$mui-bp-md: 900px;
+$mui-bp-lg: 1200px;
+$mui-bp-xl: 1536px;
+
+// Hide some items from the user "settings" page that are in the drawer
+#myPreferencesMenuPage {
+    .lnkQuickConnectPreferences,
+    .adminSection,
+    .userSection {
+        display: none !important;
+    }
+}
+
+// Home page: minimal top padding so hero renders under the transparent navbar
+.homePage.libraryPage.withTabs {
+    padding-top: 0 !important;
+}
+
+// Library pages excluding the item details page and home page
+.libraryPage:not(
+    .itemDetailPage
+):not(
+    .homePage
+) {
+    padding-top: 0 !important;
+}
+
+/* ===== Responsive refinements ===== */
+
+/* Mobile: slightly larger tap targets for cards */
+@media (max-width: #{$mui-bp-sm}) {
+    .card-hoverable {
+        /* Disable hover expansion on mobile */
+        .cardExpandedInfo {
+            display: none !important;
+        }
+    }
+
+    /* Hero content smaller on mobile */
+    .heroContent {
+        max-width: 80% !important;
+        padding: 0 5% 10% !important;
+    }
+
+    /* Section padding reduced on mobile */
+    .sectionTitle {
+        font-size: 1.1rem;
+        padding-left: 5%;
+    }
+
+    /* Login page mobile adjustments */
+    .debtflixLogin-heading {
+        font-size: 1.8rem !important;
+    }
+}
+
+/* Tablet: 4-5 cards per row */
+@media (min-width: #{$mui-bp-sm}) and (max-width: #{$mui-bp-md}) {
+    .overflowPortraitCard,
+    .overflowSquareCard {
+        width: 22vw;
+    }
+
+    .overflowBackdropCard,
+    .overflowSmallBackdropCard {
+        width: 32vw;
+    }
+}
+
+.layout-mobile {
+    .itemDetailPage {
+        // Fix horizontal panning on mobile item details page
+        overflow-x: hidden;
+        overflow-x: clip;
+    }
+
+    .itemBackdrop {
+        // Fix backdrop position on mobile item details page
+        margin-top: -48px !important;
+
+        // Add a subtle gradient over the backdrop to ensure the app bar buttons are visible
+        &::before {
+            display: block;
+            content: "";
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(180deg, rgba(32, 32, 32, 0.6) 0%, rgba(32, 32, 32, 0.2) 4rem, rgba(0, 0, 0, 0) 50%);
+        }
+    }
+}

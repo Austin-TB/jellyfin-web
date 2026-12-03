@@ -1,17 +1,29 @@
-import { getPlaylistsApi } from '@jellyfin/sdk/lib/utils/api/playlists-api';
+import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
+import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
+import { getPlaylistApi } from '@jellyfin/sdk/lib/utils/api/playlist-api';
 
 import listView from 'components/listview/listview';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
-import { toApi } from 'utils/jellyfin-apiclient/compat';
 
-function getFetchPlaylistItemsFn(apiClient, itemId) {
-    return function () {
-        const query = {
-            Fields: 'PrimaryImageAspectRatio,MediaSourceCount,Chapters,Trickplay',
-            EnableImageTypes: 'Primary,Backdrop,Banner,Thumb',
-            UserId: apiClient.getCurrentUserId()
-        };
-        return apiClient.getJSON(apiClient.getUrl(`Playlists/${itemId}/Items`, query));
+function getFetchPlaylistItemsFn(item) {
+    const api = ServerConnections.getApi(item.ServerId);
+    return async function () {
+        const { data } = await getPlaylistApi(api).getPlaylistItems({
+            playlistId: item.Id,
+            fields: [
+                ItemFields.PrimaryImageAspectRatio,
+                ItemFields.MediaSourceCount,
+                ItemFields.Chapters,
+                ItemFields.Trickplay
+            ],
+            enableImageTypes: [
+                ImageType.Primary,
+                ImageType.Backdrop,
+                ImageType.Banner,
+                ImageType.Thumb
+            ]
+        });
+        return data;
     };
 }
 
@@ -31,11 +43,16 @@ function getItemsHtmlFn(playlistId, isEditable = false) {
 }
 
 async function init(page, item) {
+    const api = ServerConnections.getApi(item.ServerId);
     const apiClient = ServerConnections.getApiClient(item.ServerId);
-    const api = toApi(apiClient);
+
+    if (!api || !apiClient) {
+        console.error('[PlaylistViewer] No Api or ApiClient instance is available', { api, apiClient });
+        return;
+    }
 
     let isEditable = false;
-    const { data } = await getPlaylistsApi(api)
+    const { data } = await getPlaylistApi(api)
         .getPlaylistUser({
             playlistId: item.Id,
             userId: apiClient.getCurrentUserId()
@@ -51,7 +68,7 @@ async function init(page, item) {
     elem.classList.add('vertical-list');
     elem.classList.remove('vertical-wrap');
     elem.enableDragReordering(isEditable);
-    elem.fetchData = getFetchPlaylistItemsFn(apiClient, item.Id);
+    elem.fetchData = getFetchPlaylistItemsFn(item);
     elem.getItemsHtml = getItemsHtmlFn(item.Id, isEditable);
 }
 
